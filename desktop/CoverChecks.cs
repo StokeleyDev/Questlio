@@ -34,6 +34,7 @@ internal static class CoverChecks
         var tooBig=new Fake(_=>Image(new byte[SteamCoverCache.Limit+1]));using(var cache=new SteamCoverCache(folder,new HttpClient(tooBig)))Assert(!await cache.GetAsync(4)&&!cache.Has(4),"declared size limit");
         var chunked=new Fake(_=>Image(new byte[SteamCoverCache.Limit+1],unknown:true));using(var cache=new SteamCoverCache(folder,new HttpClient(chunked)))Assert(!await cache.GetAsync(5)&&!cache.Has(5),"stream size limit without Content-Length");
         var malformed=new Fake(_=>Image(new byte[]{255,216,255,0,0}));using(var cache=new SteamCoverCache(folder,new HttpClient(malformed)))Assert(!await cache.GetAsync(6),"invalid JPEG rejected");
+        var transient=new Fake(r=>{var p=r.RequestUri!.AbsolutePath;return (p.Contains("/7/")||p.Contains("/90/")||p.Contains("/91/")||p.Contains("/92/"))?throw new HttpRequestException("transient"):Image(jpeg);});using(var cache=new SteamCoverCache(folder,new HttpClient(transient))){Assert(!await cache.GetAsync(7)&&!cache.Offline,"single failure does not mark offline");Assert(await cache.GetAsync(8),"later cover succeeds after single failure");for(int i=0;i<3;i++)await cache.GetAsync((uint)(90+i));Assert(cache.Offline,"three consecutive network failures mark offline");}
         Assert(!Directory.EnumerateFiles(folder,"*.part").Any(),"temporary files cleaned");
         string output=Environment.GetEnvironmentVariable("GAIDEN_CHECK_OUTPUT")??AppContext.BaseDirectory;Directory.CreateDirectory(output);File.WriteAllLines(Path.Combine(output,"cover-checks.log"),log);
     }

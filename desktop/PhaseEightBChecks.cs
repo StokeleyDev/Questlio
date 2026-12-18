@@ -29,7 +29,7 @@ internal sealed partial class MainWindow
         var hero=steamGames[0]!;string heroId=hero["id"]!.GetValue<string>();
         hero["minutes"]=660;hero["sessions"]=14;hero["status"]="playing";hero["lastPlayedAt"]=DateTimeOffset.Now.AddMinutes(-30).ToString("O");hero["steam"]!["minutes"]=1200;
         steamGames[1]!["status"]="finished";
-        var iconGame=fixture["games"]!.AsArray().First(g=>g!["steam"] is null&&g["legacy"]?["icon"]?["data"] is not null);string iconId=iconGame["id"]!.GetValue<string>();
+        var iconGame=fixture["games"]!.AsArray().First(g=>g!["steam"] is null&&g!["legacy"]?["icon"]?["data"] is not null)!;string iconId=iconGame["id"]!.GetValue<string>();
         iconGame["lastPlayedAt"]=DateTimeOffset.Now.AddDays(-20).ToString("O");
         fixture["emulators"]=new JsonArray(
             new JsonObject{["id"]="8b-emu-pcsx2",["name"]="PCSX2",["exe"]="pcsx2-qt",["automatic"]=true,["extensions"]=new JsonArray("iso","chd","bin"),["core"]=""},

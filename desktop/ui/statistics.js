@@ -23,7 +23,8 @@
  }
  function aggregate(sessions){return dayTotals(sessions);}
  function range(days,start,end){let seconds=0,idleSeconds=0,count=0,knownIdle=0;for(const [k,d] of days)if(k>=start&&k<end){seconds+=d.seconds;idleSeconds+=d.idleSeconds;count+=d.sessions.length;knownIdle+=d.knownIdle;}return{seconds,idleSeconds,count,knownIdle};}
- function combined(snapshot){return dayTotals(snapshot.sessions||[]);}
+ const combinedCache=new WeakMap();
+ function combined(snapshot){const sessions=snapshot.sessions||[];if(!combinedCache.has(sessions))combinedCache.set(sessions,dayTotals(sessions));return combinedCache.get(sessions);}
  function period(snapshot,mode='week',now=new Date(),year=now.getFullYear()){
   const start=mode==='year'?new Date(year,0,1,12):mode==='month'?new Date(now.getFullYear(),now.getMonth(),1,12):new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7,12);
   const end=new Date(start),previous=new Date(start);if(mode==='year'){end.setFullYear(year+1);previous.setFullYear(year-1);}else if(mode==='month'){end.setMonth(end.getMonth()+1);previous.setMonth(previous.getMonth()-1);}else{end.setDate(end.getDate()+7);previous.setDate(previous.getDate()-7);}

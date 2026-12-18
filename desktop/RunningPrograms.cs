@@ -10,10 +10,10 @@ internal static class RunningPrograms
         foreach(var process in Process.GetProcesses())using(process){
             try {
                 long memory=process.WorkingSet64;string name=process.ProcessName+".exe",title="";string? file=null;long started=0;
-                try{file=process.MainModule?.FileName;started=process.StartTime.ToUniversalTime().Ticks;title=process.MainWindowTitle;}catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}
+                try{file=process.MainModule?.FileName;started=process.StartTime.ToUniversalTime().Ticks;title=process.MainWindowTitle;}catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}catch(UnauthorizedAccessException){}catch(NotSupportedException){}
                 if(file is not null&&!string.Equals(Path.GetExtension(file),".exe",StringComparison.OrdinalIgnoreCase))file=null;
                 result.Add(new(process.Id,started,name,title,file,memory,Guid.NewGuid().ToString("N")));
-            }catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}
+            }catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}catch(UnauthorizedAccessException){}catch(NotSupportedException){}
         }
         return Sort(result);
     }

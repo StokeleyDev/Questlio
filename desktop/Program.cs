@@ -50,7 +50,7 @@ internal static class Program
         if (!first)
         {
             bool different=false;
-            foreach(var running in System.Diagnostics.Process.GetProcessesByName("Questlio"))using(running){if(running.Id==Environment.ProcessId)continue;try{if(!string.Equals(running.MainModule?.FileName,Environment.ProcessPath,StringComparison.OrdinalIgnoreCase))different=true;}catch(System.ComponentModel.Win32Exception){}}
+            foreach(var running in System.Diagnostics.Process.GetProcessesByName("Questlio"))using(running){if(running.Id==Environment.ProcessId)continue;try{if(!string.Equals(running.MainModule?.FileName,Environment.ProcessPath,StringComparison.OrdinalIgnoreCase))different=true;}catch(System.ComponentModel.Win32Exception){}catch(InvalidOperationException){}catch(UnauthorizedAccessException){}}
             if(!different){if(args.Contains("--background"))return;PostMessage(new IntPtr(0xffff),ShowMessage,IntPtr.Zero,IntPtr.Zero);return;}
             PostMessage(new IntPtr(0xffff),UpgradeMessage,IntPtr.Zero,IntPtr.Zero);
             bool ready;try{ready=mutex.WaitOne(10000);}catch(AbandonedMutexException){ready=true;}
@@ -169,14 +169,15 @@ internal sealed partial class MainWindow : Form
         Shown += async (_, _) => {if(Environment.GetCommandLineArgs().Contains("--background"))Hide();ApplyNativeTheme(shell.Dark);await InitializeAsync();};
         FormClosing += async (_, e) =>
         {
-            if(!closeSaved&&!uiCloseReady&&web.CoreWebView2 is not null){
+            if(!exiting&&e.CloseReason==CloseReason.UserClosing){SaveShellWindow();e.Cancel=true;Hide();return;}
+            bool forcedClose=e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing;
+            if(!closeSaved&&!uiCloseReady&&!forcedClose&&web.CoreWebView2 is not null){
                 e.Cancel=true;if(flushingUiClose)return;flushingUiClose=true;
                 try{await FlushPendingUiDeletesAsync();uiCloseReady=true;BeginInvoke(new Action(Close));}
                 catch(Exception error){DiagnosticLog.Error("close-ui",error);await NativeNoticeAsync(error.Message);}
                 finally{flushingUiClose=false;}return;
             }
             uiCloseReady=false;SaveShellWindow();
-            if(!exiting&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();return;}
             if(closeSaved)return;
             e.Cancel=true;if(closingSession)return;exiting=true;closingSession=true;trackerTimer.Stop();backupTimer.Stop();
             try {await WaitForPollingAsync();tracker?.Stop("application-exit");closeSaved=true;BeginInvoke(new Action(Close));}
@@ -219,15 +220,17 @@ internal sealed partial class MainWindow : Form
             web.CoreWebView2.WebMessageReceived += async (_, e) =>
             {
                 if (!IsLocal(e.Source)) return;
+                string? currentAction = null;
                 try {
-                    var message = System.Text.Json.Nodes.JsonNode.Parse(e.WebMessageAsJson)!;
+                    var message = System.Text.Json.Nodes.JsonNode.Parse(e.WebMessageAsJson)?.AsObject() ?? throw new InvalidDataException("Некорректное сообщение интерфейса");
+                    currentAction = message["action"]?.GetValue<string>();
                     if(message["uiConfirmation"] is System.Text.Json.Nodes.JsonObject confirmation){if(confirmation["id"]?.GetValue<string>() is string key&&uiConfirmations.TryGetValue(key,out var completion))completion.TrySetResult(confirmation["accepted"]?.GetValue<bool>()==true);return;}
-                    if(message["action"]?.GetValue<string>()=="languageChanged"){UpdateNativeLanguage(message["language"]?.GetValue<string>(), true);return;}
-                    if(message["action"]?.GetValue<string>()=="themeChanged"){await PersistNativeThemeAsync(message["dark"]?.GetValue<bool>()==true);return;}
+                    if(currentAction=="languageChanged"){UpdateNativeLanguage(message["language"]?.GetValue<string>(), true);return;}
+                    if(currentAction=="themeChanged"){await PersistNativeThemeAsync(message["dark"]?.GetValue<bool>()==true);return;}
                     if(maintenance||closingSession)throw new InvalidOperationException("Подождите завершения работы с резервной копией");
                     if(await FeatureActionAsync(message))return;
-                    if(message["action"]?.GetValue<string>() is "processList" or "processSelect"){await ProcessActionAsync(message);return;}
-                    if(message["action"]?.GetValue<string>()=="steamKeyPage"){System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://steamcommunity.com/dev/apikey"){UseShellExecute=true});return;}
+                    if(currentAction is "processList" or "processSelect"){await ProcessActionAsync(message);return;}
+                    if(currentAction=="steamKeyPage"){using var browser=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://steamcommunity.com/dev/apikey"){UseShellExecute=true});return;}
                     if(message["action"]?.GetValue<string>() is "steamPreview" or "steamImport" or "steamCancel"){await SteamActionAsync(message);return;}
                     if(message["action"]?.GetValue<string>() is "backupList" or "backupCreate" or "backupRestore" or "backupFolder"){
                         await BackupActionAsync(message["action"]!.GetValue<string>());return;
@@ -261,7 +264,8 @@ internal sealed partial class MainWindow : Form
                             using var picker=new OpenFileDialog{Title=NativeText("Choose cover","Выбрать обложку"),Filter=NativeText("Images|*.png;*.jpg;*.jpeg;*.bmp","Изображение|*.png;*.jpg;*.jpeg;*.bmp")};
                             if(picker.ShowDialog(this)!=DialogResult.OK)return;
                             if(new FileInfo(picker.FileName).Length>20*1024*1024)throw new InvalidDataException("Изображение должно быть меньше 20 МБ");
-                            using var image=System.Drawing.Image.FromFile(picker.FileName);
+                            using var fileStream=File.OpenRead(picker.FileName);
+                            using var image=System.Drawing.Image.FromStream(fileStream,useEmbeddedColorManagement:false,validateImageData:false);
                             if((long)image.Width*image.Height>40000000)throw new InvalidDataException("Изображение слишком большое");
                             double scale=Math.Min(1,1200.0/Math.Max(image.Width,image.Height));
                             using var bitmap=new Bitmap(image,new Size(Math.Max(1,(int)(image.Width*scale)),Math.Max(1,(int)(image.Height*scale))));
@@ -309,7 +313,7 @@ internal sealed partial class MainWindow : Form
                     web.CoreWebView2.PostWebMessageAsJson("{\"saved\":true}");
                 } catch (Exception error) {
                     DiagnosticLog.Error("command",error);
-                    web.CoreWebView2.PostWebMessageAsJson(System.Text.Json.JsonSerializer.Serialize(new { saved=false, error=error.Message }));
+                    web.CoreWebView2.PostWebMessageAsJson(System.Text.Json.JsonSerializer.Serialize(new { saved=false, error=error.Message, errorAction=currentAction, storageError=currentAction=="save" }));
                 }
             };
             web.CoreWebView2.NavigationStarting += (_, e) =>
@@ -473,7 +477,7 @@ internal sealed partial class MainWindow : Form
     }
     private async Task BackupActionAsync(string action)
     {
-        if(action=="backupFolder"){Directory.CreateDirectory(store.BackupFolder);System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(store.BackupFolder){UseShellExecute=true});return;}
+        if(action=="backupFolder"){Directory.CreateDirectory(store.BackupFolder);using var explorer=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(store.BackupFolder){UseShellExecute=true});return;}
         if(action=="backupList"){web.CoreWebView2.PostWebMessageAsJson(new System.Text.Json.Nodes.JsonObject{["backups"]=store.BackupList()}.ToJsonString());return;}
         maintenance=true;trackerTimer.Stop();backupTimer.Stop();bool enabled=tracker?.Enabled==true;
         try{

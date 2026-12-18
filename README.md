@@ -28,11 +28,11 @@ Your library starts empty. Add your own games or import a Steam library, then ke
 
 ## Quick start
 
-**Questlio 0.40.0 · Windows 10/11 x64.** The .NET runtime is included. Microsoft Edge WebView2 Runtime must be installed.
+**Questlio 0.40.1 · Windows 10/11 x64.** The .NET runtime is included. Microsoft Edge WebView2 Runtime must be installed.
 
-- [Download Setup](https://github.com/StokeleyDev/Questlio/releases/download/v0.40.0/Questlio-0.40.0-Setup.exe) — install for your Windows account; includes an uninstaller.
-- [Download portable ZIP](https://github.com/StokeleyDev/Questlio/releases/download/v0.40.0/Questlio-0.40.0-win-x64-portable.zip) — extract the **entire** archive and run **Questlio.exe**.
-- [Release notes and checksums](https://github.com/StokeleyDev/Questlio/releases/tag/v0.40.0).
+- [Download Setup](https://github.com/StokeleyDev/Questlio/releases/download/v0.40.1/Questlio-0.40.1-Setup.exe) — install for your Windows account; includes an uninstaller.
+- [Download portable ZIP](https://github.com/StokeleyDev/Questlio/releases/download/v0.40.1/Questlio-0.40.1-win-x64-portable.zip) — extract the **entire** archive and run **Questlio.exe**.
+- [Release notes and checksums](https://github.com/StokeleyDev/Questlio/releases/tag/v0.40.1).
 
 Choose **Add game** and select a game executable, or use **Import from Steam**. English is the default; select **Settings → Language → Русский** for Russian.
 
@@ -40,9 +40,12 @@ Exit Questlio using its tray menu before updating or uninstalling. Setup adds Qu
 
 If the interface cannot open, install [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
 
-### New in 0.40.0
+### New in 0.40.1
 
-Lighter, more reliable tracking: lower CPU usage, automatic retries after errors, an emulator tracking crash fix and more accurate session ends. The database can now be upgraded automatically by future versions, and remaining error messages are translated.
+- Minimizing to the system tray no longer commits pending "Undo" deletions, and closing a game sheet no longer leaves a stale draft that can overwrite later status changes.
+- Non-save validation errors no longer disable storage or roll back unrelated deletions, and the submit button never stays stuck busy on an empty title.
+- Resilient Steam cover downloads (fixed cancellation-token disposal race, and a single timeout no longer marks the whole cache offline).
+- Memoized statistics day aggregation, safe legacy Base64 cover sanitization, complete English strings across statistics/emulators/notifications, and hardened process enumeration & ROM name limits.
 
 ## Tracking your games
 

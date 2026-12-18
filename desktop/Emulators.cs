@@ -91,7 +91,8 @@ internal sealed partial class LibraryStore
     {
         string identity=match.ProfileId+":"+match.Rom.Replace('/','\\').ToLowerInvariant();
         var existing=Snapshot()["games"]!.AsArray().FirstOrDefault(g=>g!["romIdentity"]?.GetValue<string>()==identity);if(existing is not null)return existing["id"]!.GetValue<string>();
-        var id=Guid.NewGuid().ToString();var game=new JsonObject{["id"]=id,["name"]=match.Name,["title"]=match.Name,["platform"]=match.Platform,["status"]="playing",["minutes"]=0,["sessions"]=0,["art"]="blue",["genre"]="Эмуляция",["notes"]="",["romIdentity"]=identity,["emulatorProfileId"]=match.ProfileId};
+        var gameName=match.Name.Length>80?match.Name[..80].Trim():match.Name;
+        var id=Guid.NewGuid().ToString();var game=new JsonObject{["id"]=id,["name"]=gameName,["title"]=gameName,["platform"]=match.Platform,["status"]="playing",["minutes"]=0,["sessions"]=0,["art"]="blue",["genre"]="Эмуляция",["notes"]="",["romIdentity"]=identity,["emulatorProfileId"]=match.ProfileId};
         using var db=Open();using var tx=db.BeginTransaction();Insert(db,tx,"games",id,game.ToJsonString());tx.Commit();return id;
     }
     internal void RemoveEmulator(string id){using var db=Open();using var c=db.CreateCommand();c.CommandText="DELETE FROM emulator_profiles WHERE id=$id";c.Parameters.AddWithValue("$id",id);c.ExecuteNonQuery();}
